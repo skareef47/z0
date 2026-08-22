@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # FastAPI Backend Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: crowdsafe_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - PROJECT_NAME=CrowdSafe AI
+      - DATABASE_URL=postgresql://crowdsafe:crowdsafe_secret@postgres:5432/crowdsafe_db
+      - DETECTOR_MODEL_PATH=yolov8m.pt
+      - POSE_MODEL_PATH=yolov8m-pose.pt
+      - FALL_CONFIRMATION_FRAMES=15
+      - DEBUG=True
+    volumes:
+      - ./backend:/app
+      - ./data:/data
+      - ./outputs:/outputs
+    depends_on:
+      - postgres
+
+  # Next.js Frontend Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: crowdsafe_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/monitor
+      - NEXT_PUBLIC_USE_MOCK_DATA=false
+    depends_on:
+      - backend
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: crowdsafe_postgres
+    restart: always
+    environment:
+      - POSTGRES_USER=crowdsafe
+      - POSTGRES_PASSWORD=crowdsafe_secret
+      - POSTGRES_DB=crowdsafe_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
